@@ -1,6 +1,6 @@
 {
   "name": "@sugata100/env-warden",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency static analyzer and CLI that catches missing, undocumented, empty, and misspelled environment variables before production.",
   "type": "module",
   "main": "./src/index.js",
