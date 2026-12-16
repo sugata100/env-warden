@@ -1,0 +1,50 @@
+{
+  "name": "env-warden",
+  "version": "1.0.0",
+  "description": "Zero-dependency static analyzer and CLI that catches missing, undocumented, empty, and misspelled environment variables before production.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "bin": {
+    "env-warden": "./bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/cli.js"
+  },
+  "keywords": [
+    "env",
+    "dotenv",
+    "environment-variables",
+    "linter",
+    "static-analysis",
+    "cli",
+    "ci",
+    "vite",
+    "nextjs",
+    "react",
+    "nodejs",
+    "zero-dependency"
+  ],
+  "author": "Sugata Patra",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sugata100/env-warden.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sugata100/env-warden/issues"
+  },
+  "homepage": "https://github.com/sugata100/env-warden#readme"
+}
