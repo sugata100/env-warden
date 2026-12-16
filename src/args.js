@@ -89,7 +89,7 @@ export function getHelpText() {
     `env-warden v${getVersion()} — Static analyzer for environment variables`,
     '',
     'Usage:',
-    '  npx env-warden [options]',
+    '  npx @sugata100/env-warden [options]',
     '',
     'Options:',
     '  --dir <path>       Target project directory (default: current working directory)',
@@ -108,9 +108,9 @@ export function getHelpText() {
     '  2  Fatal CLI argument or filesystem error',
     '',
     'Examples:',
-    '  npx env-warden',
-    '  npx env-warden --dir ./apps/web --env .env.local --strict',
-    '  npx env-warden --fix',
-    '  npx env-warden --ignore "generated,storybook-static" --json',
+    '  npx @sugata100/env-warden',
+    '  npx @sugata100/env-warden --dir ./apps/web --env .env.local --strict',
+    '  npx @sugata100/env-warden --fix',
+    '  npx @sugata100/env-warden --ignore "generated,storybook-static" --json',
   ].join('\n');
 }

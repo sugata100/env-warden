@@ -1,19 +1,19 @@
-# env-warden
+# @sugata100/env-warden
 
 Catch missing, undocumented, empty, and misspelled environment variables in milliseconds—before they crash production.
 
-[![npm version](https://img.shields.io/npm/v/env-warden.svg)](https://www.npmjs.com/package/env-warden)
+[![npm version](https://img.shields.io/npm/v/@sugata100/env-warden.svg)](https://www.npmjs.com/package/@sugata100/env-warden)
 [![CI](https://github.com/sugata100/env-warden/actions/workflows/ci.yml/badge.svg)](https://github.com/sugata100/env-warden/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](./package.json)
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org)
 
-`env-warden` statically scans your JavaScript, TypeScript, React, Next.js, Vite, Vue, and Svelte source files against `.env` and `.env.example`—with **zero runtime dependencies**.
+`@sugata100/env-warden` statically scans your JavaScript, TypeScript, React, Next.js, Vite, Vue, and Svelte source files against `.env` and `.env.example`—with **zero runtime dependencies**.
 
 ## Quick Start
 
 ```bash
-npx env-warden
+npx @sugata100/env-warden
 ```
 
 ## Example Output
@@ -53,16 +53,16 @@ Scanned 42 files in 18ms | 2 missing, 1 typo, 1 undocumented, 1 unused
 
 ## CI/CD Integration (GitHub Actions)
 
-Add `env-warden` to your workflow to block deployments when required environment variables are missing:
+Add `@sugata100/env-warden` to your workflow to block deployments when required environment variables are missing:
 
 ```yaml
 - name: Check environment variables
-  run: npx env-warden --strict
+  run: npx @sugata100/env-warden --strict
 ```
 
 ## Security Guarantee
 
-`env-warden` **never** reads, prints, or copies secret values from your `.env` file. When running with `--fix`, only empty `KEY=` placeholders are appended to `.env.example`.
+`@sugata100/env-warden` **never** reads, prints, or copies secret values from your `.env` file. When running with `--fix`, only empty `KEY=` placeholders are appended to `.env.example`.
 
 ## License
 

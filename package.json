@@ -1,5 +1,5 @@
 {
-  "name": "env-warden",
+  "name": "@sugata100/env-warden",
   "version": "1.0.0",
   "description": "Zero-dependency static analyzer and CLI that catches missing, undocumented, empty, and misspelled environment variables before production.",
   "type": "module",
@@ -8,7 +8,7 @@
     ".": "./src/index.js"
   },
   "bin": {
-    "env-warden": "./bin/cli.js"
+    "env-warden": "bin/cli.js"
   },
   "files": [
     "bin",
@@ -22,6 +22,9 @@
   "scripts": {
     "test": "node --test",
     "start": "node bin/cli.js"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "keywords": [
     "env",
