@@ -13,20 +13,15 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Upgrade npm for OIDC trusted publishing
+      - name: Update npm for OIDC trusted publishing
         run: npm install -g npm@^11.5.1
 
-      - name: Run test suite
-        run: npm test
-
-      - name: Publish to npm
-        run: npm publish --access public
+      - run: npm test
+      - run: npm publish --access public

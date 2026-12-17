@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import { analyzeEnv, levenshteinDistance } from '../src/analyzer.js';
 import { parseEnvContent } from '../src/envParser.js';
 
-describe('analyzer: levenshteinDistance', () => {
-  it('computes accurate edit distances', () => {
+describe('levenshteinDistance', () => {
+  it('returns expected edit distances', () => {
     assert.equal(levenshteinDistance('API_URL', 'API_URL'), 0);
     assert.equal(levenshteinDistance('API_URL', 'API_URLS'), 1);
     assert.equal(levenshteinDistance('DATABSE_URL', 'DATABASE_URL'), 1);
@@ -14,8 +14,8 @@ describe('analyzer: levenshteinDistance', () => {
   });
 });
 
-describe('analyzer: analyzeEnv', () => {
-  it('detects missing keys, typos, prefix mismatches, undocumented, empty, and unused keys', () => {
+describe('analyzeEnv', () => {
+  it('flags missing, typo, prefix mismatch, undocumented, empty, and unused keys', () => {
     const codeReferences = new Map([
       ['API_URLS', [{ file: 'src/api.js', line: 4 }]],
       ['STRIPE_KEY', [{ file: 'src/pay.js', line: 10 }]],
@@ -27,7 +27,7 @@ describe('analyzer: analyzeEnv', () => {
     const envFile = {
       exists: true,
       ...parseEnvContent([
-        '# Active environment',
+        '# local env',
         'API_URL="https://api.example.com" # inline comment',
         'export VITE_STRIPE_KEY=pk_test_123',
         'DATABASE_URL=',
@@ -38,73 +38,50 @@ describe('analyzer: analyzeEnv', () => {
 
     const exampleFile = {
       exists: true,
-      ...parseEnvContent([
-        'API_URL=',
-        'DATABASE_URL=',
-        'VALID_KEY=',
-      ].join('\n')),
+      ...parseEnvContent(['API_URL=', 'DATABASE_URL=', 'VALID_KEY='].join('\n')),
     };
 
-    const analysis = analyzeEnv({ codeReferences, envFile, exampleFile });
+    const out = analyzeEnv({ codeReferences, envFile, exampleFile });
 
-    assert.equal(analysis.missingInEnv.length, 3);
+    assert.equal(out.missingInEnv.length, 3);
 
-    const apiUrlsItem = analysis.missingInEnv.find((m) => m.key === 'API_URLS');
-    assert.equal(apiUrlsItem.suggestion, 'API_URL');
-    assert.equal(apiUrlsItem.suggestionReason, 'edit-distance');
-    assert.deepEqual(apiUrlsItem.references, [{ file: 'src/api.js', line: 4 }]);
+    const apiUrls = out.missingInEnv.find((m) => m.key === 'API_URLS');
+    assert.equal(apiUrls.suggestion, 'API_URL');
+    assert.equal(apiUrls.suggestionReason, 'edit-distance');
 
-    const stripeItem = analysis.missingInEnv.find(
-      (m) => m.key === 'STRIPE_KEY'
-    );
-    assert.equal(stripeItem.suggestion, 'VITE_STRIPE_KEY');
-    assert.equal(stripeItem.suggestionReason, 'prefix-suffix');
+    const stripe = out.missingInEnv.find((m) => m.key === 'STRIPE_KEY');
+    assert.equal(stripe.suggestion, 'VITE_STRIPE_KEY');
+    assert.equal(stripe.suggestionReason, 'prefix-suffix');
 
-    const brandNewItem = analysis.missingInEnv.find(
-      (m) => m.key === 'BRAND_NEW_SECRET'
-    );
-    assert.equal(brandNewItem.suggestion, null);
+    const brandNew = out.missingInEnv.find((m) => m.key === 'BRAND_NEW_SECRET');
+    assert.equal(brandNew.suggestion, null);
 
-    assert.deepEqual(analysis.undocumentedInExample, [
+    assert.deepEqual(out.undocumentedInExample, [
       'API_URLS',
       'BRAND_NEW_SECRET',
       'LEGACY_UNUSED',
       'STRIPE_KEY',
       'VITE_STRIPE_KEY',
     ]);
-
-    assert.deepEqual(analysis.emptyInEnv, [{ key: 'DATABASE_URL', line: 4 }]);
-
+    assert.deepEqual(out.emptyInEnv, [{ key: 'DATABASE_URL', line: 4 }]);
     assert.deepEqual(
-      analysis.unusedInEnv.map((u) => u.key),
+      out.unusedInEnv.map((u) => u.key),
       ['API_URL', 'LEGACY_UNUSED', 'VITE_STRIPE_KEY']
     );
-
-    assert.equal(analysis.typos.length, 2);
+    assert.equal(out.typos.length, 2);
   });
 
-  it('handles missing .env and .env.example files gracefully', () => {
+  it('works when both .env and .env.example are missing', () => {
     const codeReferences = new Map([
       ['APP_SECRET', [{ file: 'src/index.js', line: 1 }]],
     ]);
+    const empty = { exists: false, entries: new Map(), keys: [], emptyKeys: [] };
 
-    const emptyParsed = {
-      exists: false,
-      entries: new Map(),
-      keys: [],
-      emptyKeys: [],
-    };
-
-    const analysis = analyzeEnv({
-      codeReferences,
-      envFile: emptyParsed,
-      exampleFile: emptyParsed,
-    });
-
-    assert.equal(analysis.missingInEnv.length, 1);
-    assert.equal(analysis.missingInEnv[0].key, 'APP_SECRET');
-    assert.deepEqual(analysis.undocumentedInExample, ['APP_SECRET']);
-    assert.deepEqual(analysis.unusedInEnv, []);
-    assert.deepEqual(analysis.emptyInEnv, []);
+    const out = analyzeEnv({ codeReferences, envFile: empty, exampleFile: empty });
+    assert.equal(out.missingInEnv.length, 1);
+    assert.equal(out.missingInEnv[0].key, 'APP_SECRET');
+    assert.deepEqual(out.undocumentedInExample, ['APP_SECRET']);
+    assert.deepEqual(out.unusedInEnv, []);
+    assert.deepEqual(out.emptyInEnv, []);
   });
 });

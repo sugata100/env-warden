@@ -1,90 +1,80 @@
 import { readFile } from 'node:fs/promises';
 
-const KEY_LINE_REGEX = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+const LINE_RE = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
-function parseUnquotedValue(raw) {
-  let result = '';
-  for (let i = 0; i < raw.length; i += 1) {
+function stripInlineComment(raw) {
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
     if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
       break;
     }
-    result += ch;
+    out += ch;
   }
-  return result.trim();
+  return out.trim();
 }
 
-function parseQuotedValue(lines, startIndex, firstLineRaw, quoteChar) {
-  let buffer = firstLineRaw.slice(1);
-  let lineIndex = startIndex;
+function readQuoted(lines, start, firstRaw, quote) {
+  let buf = firstRaw.slice(1);
+  let idx = start;
 
   while (true) {
-    let value = '';
-    for (let i = 0; i < buffer.length; i += 1) {
-      const ch = buffer[i];
-      if (ch === '\\' && quoteChar === '"' && i + 1 < buffer.length) {
-        value += buffer[i + 1];
-        i += 1;
+    let val = '';
+    for (let i = 0; i < buf.length; i++) {
+      const ch = buf[i];
+      if (ch === '\\' && quote === '"' && i + 1 < buf.length) {
+        val += buf[i + 1];
+        i++;
         continue;
       }
-      if (ch === quoteChar) {
-        return { value, endIndex: lineIndex };
+      if (ch === quote) {
+        return { value: val, endIndex: idx };
       }
-      value += ch;
+      val += ch;
     }
 
-    lineIndex += 1;
-    if (lineIndex >= lines.length) {
-      return { value: buffer, endIndex: lines.length - 1 };
+    idx++;
+    if (idx >= lines.length) {
+      return { value: buf, endIndex: lines.length - 1 };
     }
-    buffer = `${buffer}\n${lines[lineIndex]}`;
+    buf += '\n' + lines[idx];
   }
 }
 
 export function parseEnvContent(content) {
   const entries = new Map();
-  const normalized = content.replace(/^\uFEFF/, '');
-  const lines = normalized.split(/\r?\n/);
+  // Strip UTF-8 BOM if present
+  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const lineNumber = i + 1;
+  for (let i = 0; i < lines.length; i++) {
+    const lineNum = i + 1;
     const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
 
-    if (trimmed === '' || trimmed.startsWith('#')) {
-      continue;
-    }
-
-    const match = KEY_LINE_REGEX.exec(trimmed);
-    if (!match) {
-      continue;
-    }
+    const match = LINE_RE.exec(trimmed);
+    if (!match) continue;
 
     const key = match[1];
-    const rawValue = match[2];
-    let parsedValue = '';
+    const rawVal = match[2];
+    let val = '';
 
-    if (
-      rawValue.startsWith('"') ||
-      rawValue.startsWith("'") ||
-      rawValue.startsWith('`')
-    ) {
-      const quoteChar = rawValue[0];
-      const quoted = parseQuotedValue(lines, i, rawValue, quoteChar);
-      parsedValue = quoted.value;
+    if (rawVal[0] === '"' || rawVal[0] === "'" || rawVal[0] === '`') {
+      const quoted = readQuoted(lines, i, rawVal, rawVal[0]);
+      val = quoted.value;
       i = quoted.endIndex;
     } else {
-      parsedValue = parseUnquotedValue(rawValue);
+      val = stripInlineComment(rawVal);
     }
 
     entries.set(key, {
-      line: lineNumber,
-      isEmpty: parsedValue.trim() === '',
+      line: lineNum,
+      isEmpty: val.trim() === '',
     });
   }
 
-  const keys = Array.from(entries.keys());
+  const keys = [...entries.keys()];
   const emptyKeys = [];
-  for (const [key, meta] of entries.entries()) {
+  for (const [key, meta] of entries) {
     if (meta.isEmpty) {
       emptyKeys.push({ key, line: meta.line });
     }
@@ -96,14 +86,13 @@ export function parseEnvContent(content) {
 export async function parseEnvFile(filePath) {
   try {
     const content = await readFile(filePath, 'utf8');
-    const parsed = parseEnvContent(content);
     return {
       exists: true,
       filePath,
-      ...parsed,
+      ...parseEnvContent(content),
     };
-  } catch (error) {
-    if (error && error.code === 'ENOENT') {
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
       return {
         exists: false,
         filePath,
@@ -112,6 +101,6 @@ export async function parseEnvFile(filePath) {
         emptyKeys: [],
       };
     }
-    throw new Error(`Failed to read env file "${filePath}": ${error.message}`);
+    throw new Error(`Could not read "${filePath}": ${err.message}`);
   }
 }

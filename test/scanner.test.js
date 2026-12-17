@@ -9,37 +9,35 @@ import {
   stripCommentsPreservingLines,
 } from '../src/scanner.js';
 
-describe('scanner: extractEnvReferences', () => {
-  it('extracts dot notation from process.env and import.meta.env', () => {
+describe('extractEnvReferences', () => {
+  it('finds dot notation on process.env and import.meta.env', () => {
     const code = [
       'const api = process.env.API_KEY;',
       'const url = import.meta.env.VITE_API_URL;',
       'const ignored = myprocess.env.NOT_REAL;',
     ].join('\n');
 
-    const refs = extractEnvReferences(code, 'src/config.js');
-    assert.deepEqual(refs, [
+    assert.deepEqual(extractEnvReferences(code, 'src/config.js'), [
       { key: 'API_KEY', file: 'src/config.js', line: 1 },
       { key: 'VITE_API_URL', file: 'src/config.js', line: 2 },
     ]);
   });
 
-  it('extracts bracket notation with single and double quotes', () => {
+  it('finds bracket notation with single and double quotes', () => {
     const code = [
       "const a = process.env['STRIPE_SECRET'];",
       'const b = process.env["DATABASE_URL"];',
       "const c = import.meta.env[ 'VITE_PUBLIC_KEY' ];",
     ].join('\n');
 
-    const refs = extractEnvReferences(code, 'src/payments.ts');
-    assert.deepEqual(refs, [
+    assert.deepEqual(extractEnvReferences(code, 'src/payments.ts'), [
       { key: 'STRIPE_SECRET', file: 'src/payments.ts', line: 1 },
       { key: 'DATABASE_URL', file: 'src/payments.ts', line: 2 },
       { key: 'VITE_PUBLIC_KEY', file: 'src/payments.ts', line: 3 },
     ]);
   });
 
-  it('extracts destructured variables with aliases, defaults, and exact line numbers', () => {
+  it('handles destructuring with aliases, defaults, and rest', () => {
     const code = [
       'const {',
       '  API_KEY,',
@@ -51,8 +49,7 @@ describe('scanner: extractEnvReferences', () => {
       'const { VITE_APP_NAME } = import.meta.env;',
     ].join('\n');
 
-    const refs = extractEnvReferences(code, 'src/env.mjs');
-    assert.deepEqual(refs, [
+    assert.deepEqual(extractEnvReferences(code, 'src/env.mjs'), [
       { key: 'API_KEY', file: 'src/env.mjs', line: 2 },
       { key: 'DB_URL', file: 'src/env.mjs', line: 3 },
       { key: 'REDIS_URL', file: 'src/env.mjs', line: 4 },
@@ -60,7 +57,7 @@ describe('scanner: extractEnvReferences', () => {
     ]);
   });
 
-  it('ignores single-line, multi-line, and Vue/Svelte HTML comments without shifting lines', () => {
+  it('skips JS and HTML comments without shifting line numbers', () => {
     const code = [
       '// const fake1 = process.env.COMMENTED_LINE;',
       'const real1 = "https://example.com"; // process.env.TRAILING_COMMENT',
@@ -70,100 +67,76 @@ describe('scanner: extractEnvReferences', () => {
       'const real2 = `Bearer ${process.env.AUTH_TOKEN}`;',
     ].join('\n');
 
-    const refs = extractEnvReferences(code, 'src/auth.js');
-    assert.deepEqual(refs, [
+    assert.deepEqual(extractEnvReferences(code, 'src/auth.js'), [
       { key: 'AUTH_TOKEN', file: 'src/auth.js', line: 6 },
     ]);
 
-    const vueCode = [
+    const vue = [
       '<template>',
       '  <!-- {{ import.meta.env.VITE_COMMENTED_HTML }} -->',
       '  <div>{{ import.meta.env.VITE_REAL_TITLE }}</div>',
       '</template>',
     ].join('\n');
 
-    const vueRefs = extractEnvReferences(vueCode, 'src/App.vue');
-    assert.deepEqual(vueRefs, [
+    assert.deepEqual(extractEnvReferences(vue, 'src/App.vue'), [
       { key: 'VITE_REAL_TITLE', file: 'src/App.vue', line: 3 },
     ]);
   });
 
-  it('preserves line count when stripping comments', () => {
-    const source = 'line1\n/*\nline3\nline4\n*/\nline6';
-    const stripped = stripCommentsPreservingLines(source);
-    assert.equal(stripped.split('\n').length, source.split('\n').length);
+  it('keeps the same line count after stripping comments', () => {
+    const src = 'line1\n/*\nline3\nline4\n*/\nline6';
+    assert.equal(stripCommentsPreservingLines(src).split('\n').length, 6);
   });
 
-  it('ignores built-in framework and runtime keys by default', () => {
+  it('ignores common built-in env keys by default', () => {
     const code = [
-      'const a = process.env.NODE_ENV;',
-      'const b = import.meta.env.MODE;',
-      'const c = import.meta.env.DEV;',
-      'const d = import.meta.env.PROD;',
-      'const e = import.meta.env.SSR;',
-      'const f = import.meta.env.BASE_URL;',
-      'const g = process.env.CI;',
-      'const h = process.env.TZ;',
-      'const i = process.env.PORT;',
-      'const j = process.env.CUSTOM_SECRET;',
+      'process.env.NODE_ENV',
+      'import.meta.env.MODE',
+      'import.meta.env.DEV',
+      'import.meta.env.PROD',
+      'import.meta.env.SSR',
+      'import.meta.env.BASE_URL',
+      'process.env.CI',
+      'process.env.TZ',
+      'process.env.PORT',
+      'process.env.CUSTOM_SECRET',
     ].join('\n');
 
-    const refs = extractEnvReferences(code, 'src/server.js');
-    assert.deepEqual(refs, [
+    assert.deepEqual(extractEnvReferences(code, 'src/server.js'), [
       { key: 'CUSTOM_SECRET', file: 'src/server.js', line: 10 },
     ]);
   });
 });
 
-describe('scanner: scanDirectory', () => {
-  it('recursively scans supported extensions and skips ignored directories', async () => {
-    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'env-warden-scan-'));
+describe('scanDirectory', () => {
+  it('walks nested files and skips ignored folders', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'env-warden-scan-'));
 
     try {
-      await mkdir(path.join(tempDir, 'src', 'nested'), { recursive: true });
-      await mkdir(path.join(tempDir, 'node_modules', 'pkg'), { recursive: true });
-      await mkdir(path.join(tempDir, 'dist'), { recursive: true });
-      await mkdir(path.join(tempDir, 'custom-ignored'), { recursive: true });
+      await mkdir(path.join(tmp, 'src', 'nested'), { recursive: true });
+      await mkdir(path.join(tmp, 'node_modules', 'pkg'), { recursive: true });
+      await mkdir(path.join(tmp, 'dist'), { recursive: true });
+      await mkdir(path.join(tmp, 'generated'), { recursive: true });
 
+      await writeFile(path.join(tmp, 'src', 'index.ts'), 'export const k = process.env.PRIMARY_KEY;\n');
       await writeFile(
-        path.join(tempDir, 'src', 'index.ts'),
-        'export const key = process.env.PRIMARY_KEY;\n'
+        path.join(tmp, 'src', 'nested', 'Widget.svelte'),
+        '<script>const u = import.meta.env.VITE_WIDGET_URL;</script>\n'
       );
-      await writeFile(
-        path.join(tempDir, 'src', 'nested', 'Widget.svelte'),
-        '<script>const url = import.meta.env.VITE_WIDGET_URL;</script>\n'
-      );
-      await writeFile(
-        path.join(tempDir, 'src', 'notes.md'),
-        'process.env.MARKDOWN_IGNORED\n'
-      );
-      await writeFile(
-        path.join(tempDir, 'node_modules', 'pkg', 'index.js'),
-        'process.env.FROM_NODE_MODULES\n'
-      );
-      await writeFile(
-        path.join(tempDir, 'dist', 'bundle.js'),
-        'process.env.FROM_DIST\n'
-      );
-      await writeFile(
-        path.join(tempDir, 'custom-ignored', 'gen.js'),
-        'process.env.FROM_CUSTOM_IGNORE\n'
-      );
+      await writeFile(path.join(tmp, 'src', 'notes.md'), 'process.env.IGNORED_MD\n');
+      await writeFile(path.join(tmp, 'node_modules', 'pkg', 'index.js'), 'process.env.FROM_NM\n');
+      await writeFile(path.join(tmp, 'dist', 'bundle.js'), 'process.env.FROM_DIST\n');
+      await writeFile(path.join(tmp, 'generated', 'gen.js'), 'process.env.FROM_GEN\n');
 
-      const result = await scanDirectory(tempDir, {
-        ignoreDirs: ['custom-ignored'],
-      });
+      const res = await scanDirectory(tmp, { ignoreDirs: ['generated'] });
 
-      assert.equal(result.filesScanned, 2);
-      assert.deepEqual(Array.from(result.references.keys()).sort(), [
-        'PRIMARY_KEY',
-        'VITE_WIDGET_URL',
-      ]);
-      assert.deepEqual(result.references.get('PRIMARY_KEY'), [
+      assert.equal(res.filesScanned, 2);
+      assert.deepEqual([...res.references.keys()].sort(), ['PRIMARY_KEY', 'VITE_WIDGET_URL']);
+      assert.deepEqual(res.references.get('PRIMARY_KEY'), [
         { file: path.join('src', 'index.ts'), line: 1 },
       ]);
     } finally {
-      await rm(tempDir, { recursive: true, force: true });
+      await rm(tmp, { recursive: true, force: true });
     }
   });
 });

@@ -1,7 +1,7 @@
 {
   "name": "@sugata100/env-warden",
-  "version": "1.0.1",
-  "description": "Zero-dependency static analyzer and CLI that catches missing, undocumented, empty, and misspelled environment variables before production.",
+  "version": "1.0.2",
+  "description": "Zero-dependency CLI that checks JS/TS projects for missing, empty, unused, and misspelled env variables.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -30,15 +30,11 @@
     "env",
     "dotenv",
     "environment-variables",
-    "linter",
-    "static-analysis",
     "cli",
-    "ci",
-    "vite",
-    "nextjs",
-    "react",
+    "linter",
     "nodejs",
-    "zero-dependency"
+    "vite",
+    "nextjs"
   ],
   "author": "Sugata Patra",
   "license": "MIT",

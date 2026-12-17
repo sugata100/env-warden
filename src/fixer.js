@@ -2,14 +2,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseEnvContent } from './envParser.js';
 
-const HEADER_COMMENT = '# Added by env-warden';
+const HEADER = '# Added by env-warden';
 
 export async function fixEnvExample(exampleFilePath, keysToAdd) {
-  const uniqueRequested = Array.from(new Set(keysToAdd)).sort((a, b) =>
-    a.localeCompare(b)
-  );
-
-  if (uniqueRequested.length === 0) {
+  const requested = [...new Set(keysToAdd)].sort((a, b) => a.localeCompare(b));
+  if (requested.length === 0) {
     return {
       modified: false,
       created: false,
@@ -18,30 +15,23 @@ export async function fixEnvExample(exampleFilePath, keysToAdd) {
     };
   }
 
-  let existingContent = '';
+  let existing = '';
   let exists = true;
 
   try {
-    existingContent = await readFile(exampleFilePath, 'utf8');
-  } catch (error) {
-    if (error && error.code === 'ENOENT') {
+    existing = await readFile(exampleFilePath, 'utf8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
       exists = false;
     } else {
-      throw new Error(
-        `Failed to read "${exampleFilePath}" before applying --fix: ${error.message}`
-      );
+      throw new Error(`Could not read "${exampleFilePath}": ${err.message}`);
     }
   }
 
-  const parsedExisting = exists
-    ? parseEnvContent(existingContent)
-    : { entries: new Map() };
+  const parsed = exists ? parseEnvContent(existing) : { entries: new Map() };
+  const toAppend = requested.filter((key) => !parsed.entries.has(key));
 
-  const missingKeys = uniqueRequested.filter(
-    (key) => !parsedExisting.entries.has(key)
-  );
-
-  if (missingKeys.length === 0) {
+  if (toAppend.length === 0) {
     return {
       modified: false,
       created: false,
@@ -50,26 +40,23 @@ export async function fixEnvExample(exampleFilePath, keysToAdd) {
     };
   }
 
-  const appendedLines = [
-    HEADER_COMMENT,
-    ...missingKeys.map((key) => `${key}=`),
-  ].join('\n');
+  const block = [HEADER, ...toAppend.map((k) => `${k}=`)].join('\n');
+  let next;
 
-  let nextContent;
-  if (!exists || existingContent.trim() === '') {
-    nextContent = `${appendedLines}\n`;
+  if (!exists || !existing.trim()) {
+    next = block + '\n';
   } else {
-    const trailingSeparator = existingContent.endsWith('\n') ? '\n' : '\n\n';
-    nextContent = `${existingContent}${trailingSeparator}${appendedLines}\n`;
+    const sep = existing.endsWith('\n') ? '\n' : '\n\n';
+    next = existing + sep + block + '\n';
   }
 
   await mkdir(path.dirname(exampleFilePath), { recursive: true });
-  await writeFile(exampleFilePath, nextContent, 'utf8');
+  await writeFile(exampleFilePath, next, 'utf8');
 
   return {
     modified: true,
     created: !exists,
     filePath: exampleFilePath,
-    addedKeys: missingKeys,
+    addedKeys: toAppend,
   };
 }

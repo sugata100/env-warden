@@ -14,22 +14,19 @@ export async function runWarden(options = {}) {
   const strict = Boolean(options.strict);
   const fix = Boolean(options.fix);
 
-  let dirStats;
+  let stats;
   try {
-    dirStats = await stat(dir);
-  } catch (error) {
-    throw new Error(`Target directory does not exist: "${dir}" (${error.code ?? error.message})`);
+    stats = await stat(dir);
+  } catch (err) {
+    throw new Error(`Directory not found: "${dir}" (${err.code ?? err.message})`);
   }
 
-  if (!dirStats.isDirectory()) {
-    throw new Error(`Target path is not a directory: "${dir}"`);
+  if (!stats.isDirectory()) {
+    throw new Error(`Not a directory: "${dir}"`);
   }
 
   const [scanResult, envResult, exampleResult] = await Promise.all([
-    scanDirectory(dir, {
-      ignoreDirs,
-      ignoreKeys: options.ignoreKeys,
-    }),
+    scanDirectory(dir, { ignoreDirs, ignoreKeys: options.ignoreKeys }),
     parseEnvFile(envFilePath),
     parseEnvFile(exampleFilePath),
   ]);
@@ -40,13 +37,9 @@ export async function runWarden(options = {}) {
     exampleFile: exampleResult,
   });
 
-  let fixResult = null;
-  if (fix) {
-    fixResult = await fixEnvExample(
-      exampleFilePath,
-      analysis.undocumentedInExample
-    );
-  }
+  const fixResult = fix
+    ? await fixEnvExample(exampleFilePath, analysis.undocumentedInExample)
+    : null;
 
   const exitCode = computeExitCode(analysis, {
     strict,
@@ -69,8 +62,7 @@ export async function runWarden(options = {}) {
       example: {
         path: exampleFilePath,
         exists: exampleResult.exists || Boolean(fixResult?.created),
-        keyCount:
-          exampleResult.keys.length + (fixResult?.addedKeys.length ?? 0),
+        keyCount: exampleResult.keys.length + (fixResult?.addedKeys.length ?? 0),
       },
     },
     analysis,

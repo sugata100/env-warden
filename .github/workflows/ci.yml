@@ -2,15 +2,13 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   test:
-    name: Test (Node ${{ matrix.node-version }} on ${{ matrix.os }})
+    name: Node ${{ matrix.node-version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -19,16 +17,11 @@ jobs:
         node-version: [18, 20, 22]
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Verify CLI version
-        run: node bin/cli.js --version
-
-      - name: Run test suite
-        run: npm test
+      - run: node bin/cli.js --version
+      - run: npm test

@@ -4,54 +4,47 @@ import { parseCliArgs, getHelpText, getVersion } from '../src/args.js';
 import { runWarden } from '../src/index.js';
 import { formatReport } from '../src/reporter.js';
 
-/**
- * CLI entry point for env-warden.
- * Exit codes:
- *   0 - Healthy (no missing variables, or only warnings in non-strict mode)
- *   1 - Missing variables found (or any warnings when --strict is enabled)
- *   2 - Fatal CLI argument or filesystem error
- */
+// Exit codes: 0 = ok, 1 = env issues found, 2 = bad flags or fs error
 async function main() {
-  let options;
+  let opts;
 
   try {
-    options = parseCliArgs(process.argv.slice(2));
-  } catch (error) {
-    process.stderr.write(`env-warden error: ${error.message}\n`);
-    process.stderr.write('Run "env-warden --help" for usage information.\n');
+    opts = parseCliArgs(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`env-warden error: ${err.message}\n`);
+    process.stderr.write('Run "env-warden --help" for usage.\n');
     process.exitCode = 2;
     return;
   }
 
-  if (options.help) {
-    process.stdout.write(`${getHelpText()}\n`);
+  if (opts.help) {
+    process.stdout.write(getHelpText() + '\n');
     process.exitCode = 0;
     return;
   }
 
-  if (options.version) {
-    process.stdout.write(`${getVersion()}\n`);
+  if (opts.version) {
+    process.stdout.write(getVersion() + '\n');
     process.exitCode = 0;
     return;
   }
 
   try {
-    const result = await runWarden(options);
-    const output = formatReport(result, {
-      json: options.json,
-      strict: options.strict,
+    const result = await runWarden(opts);
+    const out = formatReport(result, {
+      json: opts.json,
+      strict: opts.strict,
       version: getVersion(),
     });
-
-    process.stdout.write(`${output}\n`);
+    process.stdout.write(out + '\n');
     process.exitCode = result.exitCode;
-  } catch (error) {
-    if (options.json) {
+  } catch (err) {
+    if (opts.json) {
       process.stdout.write(
-        `${JSON.stringify({ error: error.message, exitCode: 2 }, null, 2)}\n`
+        JSON.stringify({ error: err.message, exitCode: 2 }, null, 2) + '\n'
       );
     } else {
-      process.stderr.write(`env-warden fatal error: ${error.message}\n`);
+      process.stderr.write(`env-warden fatal error: ${err.message}\n`);
     }
     process.exitCode = 2;
   }
