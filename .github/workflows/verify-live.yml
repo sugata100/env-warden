@@ -1,0 +1,78 @@
+name: Verify Live npm Package
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Live npx (Node ${{ matrix.node-version }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: [18, 20, 22]
+
+    steps:
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Check --version and --help from npm registry
+        shell: bash
+        env:
+          npm_config_loglevel: error
+          npm_config_update_notifier: 'false'
+        run: |
+          VERSION=$(npx --yes @sugata100/env-warden@1.0.1 --version | tr -d '\r' | tail -n 1)
+          echo "Installed version: $VERSION"
+          test "$VERSION" = "1.0.1"
+          npx --yes @sugata100/env-warden@1.0.1 --help > /dev/null
+
+      - name: Test scan, typo hint, --fix, --strict, --json, and secret safety
+        shell: bash
+        env:
+          NO_COLOR: '1'
+          npm_config_loglevel: error
+          npm_config_update_notifier: 'false'
+        run: |
+          mkdir -p tmp-verify/src
+          printf 'const u = process.env.API_URLS;\n' > tmp-verify/src/index.js
+          printf 'API_URL=https://api.example.com\nTOP_SECRET=xyz987\n' > tmp-verify/.env
+
+          # 1. Missing key should exit 1 and suggest API_URL
+          set +e
+          OUT=$(npx --yes @sugata100/env-warden@1.0.1 --dir ./tmp-verify)
+          CODE=$?
+          set -e
+          echo "$OUT"
+          test "$CODE" -eq 1
+          echo "$OUT" | grep -q 'Did you mean "API_URL"?'
+
+          # 2. --fix still exits 1 while API_URLS is missing in .env,
+          #    and must create .env.example with empty keys and no secrets
+          set +e
+          npx --yes @sugata100/env-warden@1.0.1 --dir ./tmp-verify --fix
+          FIX_CODE=$?
+          set -e
+          test "$FIX_CODE" -eq 1
+          grep -q '^API_URLS=$' tmp-verify/.env.example
+          grep -q '^API_URL=$' tmp-verify/.env.example
+          grep -q '^TOP_SECRET=$' tmp-verify/.env.example
+          ! grep -q 'xyz987' tmp-verify/.env.example
+
+          # 3. Healthy project with unused key: exit 0 normally, exit 1 with --strict --json
+          printf 'const u = process.env.API_URL;\n' > tmp-verify/src/index.js
+          npx --yes @sugata100/env-warden@1.0.1 --dir ./tmp-verify > /dev/null
+
+          set +e
+          npx --yes @sugata100/env-warden@1.0.1 --dir ./tmp-verify --strict --json > tmp-verify/out.json
+          STRICT_CODE=$?
+          set -e
+          cat tmp-verify/out.json
+          test "$STRICT_CODE" -eq 1
+          ! grep -q 'xyz987' tmp-verify/out.json
+          node -e "const fs = require('node:fs'); const d = JSON.parse(fs.readFileSync('tmp-verify/out.json', 'utf8')); if (d.exitCode !== 1 || !d.analysis.unusedInEnv.some(x => x.key === 'TOP_SECRET')) process.exit(1);"
+
+          rm -rf tmp-verify
