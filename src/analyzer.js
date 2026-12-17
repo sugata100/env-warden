@@ -1,4 +1,4 @@
-const PREFIXES = [
+const FRAMEWORK_PREFIXES = [
   'VITE_',
   'NEXT_PUBLIC_',
   'REACT_APP_',
@@ -15,29 +15,25 @@ export function levenshteinDistance(a, b) {
   if (!a.length) return b.length;
   if (!b.length) return a.length;
 
-  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  let prev = new Array(short.length + 1);
-  let curr = new Array(short.length + 1);
+  const [s, t] = a.length <= b.length ? [a, b] : [b, a];
+  let prev = Array.from({ length: s.length + 1 }, (_, i) => i);
+  let curr = new Array(s.length + 1);
 
-  for (let i = 0; i <= short.length; i++) prev[i] = i;
-
-  for (let j = 1; j <= long.length; j++) {
+  for (let j = 1; j <= t.length; j++) {
     curr[0] = j;
-    const ch = long[j - 1];
-
-    for (let i = 1; i <= short.length; i++) {
-      const cost = short[i - 1] === ch ? 0 : 1;
+    const ch = t[j - 1];
+    for (let i = 1; i <= s.length; i++) {
+      const cost = s[i - 1] === ch ? 0 : 1;
       curr[i] = Math.min(prev[i] + 1, curr[i - 1] + 1, prev[i - 1] + cost);
     }
-
     [prev, curr] = [curr, prev];
   }
 
-  return prev[short.length];
+  return prev[s.length];
 }
 
 function stripPrefix(key) {
-  for (const p of PREFIXES) {
+  for (const p of FRAMEWORK_PREFIXES) {
     if (key.startsWith(p) && key.length > p.length) {
       return key.slice(p.length);
     }
@@ -45,37 +41,37 @@ function stripPrefix(key) {
   return key;
 }
 
-function isPrefixMismatch(missingKey, existingKey) {
-  if (missingKey.length < 3 || existingKey.length < 3) return false;
-  if (stripPrefix(missingKey) === stripPrefix(existingKey)) return true;
+function hasPrefixMismatch(a, b) {
+  if (a.length < 3 || b.length < 3) return false;
+  if (stripPrefix(a) === stripPrefix(b)) return true;
 
   return (
-    existingKey.endsWith(`_${missingKey}`) ||
-    missingKey.endsWith(`_${existingKey}`) ||
-    existingKey.startsWith(`${missingKey}_`) ||
-    missingKey.startsWith(`${existingKey}_`)
+    b.endsWith(`_${a}`) ||
+    a.endsWith(`_${b}`) ||
+    b.startsWith(`${a}_`) ||
+    a.startsWith(`${b}_`)
   );
 }
 
 export function findBestTypoSuggestion(missingKey, existingKeys) {
   let best = null;
   const maxDist = missingKey.length <= 3 ? 1 : 2;
-  const upperMissing = missingKey.toUpperCase();
+  const target = missingKey.toUpperCase();
 
-  for (const candidate of existingKeys) {
-    if (candidate === missingKey) continue;
+  for (const cand of existingKeys) {
+    if (cand === missingKey) continue;
 
-    const distance = levenshteinDistance(upperMissing, candidate.toUpperCase());
-    if (distance <= maxDist) {
-      if (!best || distance < best.distance) {
-        best = { suggestion: candidate, distance, reason: 'edit-distance' };
+    const dist = levenshteinDistance(target, cand.toUpperCase());
+    if (dist <= maxDist) {
+      if (!best || dist < best.distance) {
+        best = { suggestion: cand, distance: dist, reason: 'edit-distance' };
       }
       continue;
     }
 
-    if (isPrefixMismatch(missingKey, candidate)) {
-      if (!best || (best.reason === 'prefix-suffix' && distance < best.distance)) {
-        best = { suggestion: candidate, distance, reason: 'prefix-suffix' };
+    if (hasPrefixMismatch(missingKey, cand)) {
+      if (!best || (best.reason === 'prefix-suffix' && dist < best.distance)) {
+        best = { suggestion: cand, distance: dist, reason: 'prefix-suffix' };
       }
     }
   }
@@ -109,18 +105,14 @@ export function analyzeEnv({ codeReferences, envFile, exampleFile }) {
       });
     }
 
-    if (!exampleFile.entries.has(key)) {
-      undocumented.add(key);
-    }
+    if (!exampleFile.entries.has(key)) undocumented.add(key);
   }
 
   for (const [key, meta] of envFile.entries) {
     if (!codeReferences.has(key)) {
       unusedInEnv.push({ key, line: meta.line });
     }
-    if (!exampleFile.entries.has(key)) {
-      undocumented.add(key);
-    }
+    if (!exampleFile.entries.has(key)) undocumented.add(key);
   }
 
   const byKey = (a, b) => a.key.localeCompare(b.key);

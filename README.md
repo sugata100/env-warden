@@ -1,63 +1,31 @@
 # @sugata100/env-warden
 
-[![npm](https://img.shields.io/npm/v/@sugata100/env-warden.svg)](https://www.npmjs.com/package/@sugata100/env-warden)
-[![CI](https://github.com/sugata100/env-warden/actions/workflows/ci.yml/badge.svg)](https://github.com/sugata100/env-warden/actions/workflows/ci.yml)
-
-Small, zero-dependency CLI for checking `.env` and `.env.example` against your JS/TS codebase.
-
-Scans `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.vue`, and `.svelte` files for `process.env` and `import.meta.env` usage (dot, bracket, and destructuring syntax) while ignoring comments. Requires Node.js 18+.
-
-## Usage
+Checks `.env` and `.env.example` against `process.env` and `import.meta.env` usage in JS/TS/Vue/Svelte projects. Zero dependencies, Node 18+.
 
 ```bash
 npx @sugata100/env-warden
 ```
 
-Example output:
+Catches missing keys (with typo and `VITE_`/`NEXT_PUBLIC_` prefix hints), undocumented keys, empty values, and unused keys. It only inspects key names and whether values are empty; secret values are never printed or copied.
+
+## Flags
 
 ```text
-env-warden v1.0.2
-
-✖ Missing in .env (1)
-  • API_URLS  → Did you mean "API_URL"?
-      src/app.js:1
-
-⚠ Undocumented in .env.example (2)
-  • API_URL
-  • API_URLS
-  Tip: run with --fix to add missing keys to .env.example
-
-ℹ Unused in .env (1)
-  • LEGACY_KEY (.env:2)
-
-Scanned 12 files in 11ms | 1 missing, 1 typo, 2 undocumented, 1 unused
+--dir <path>       directory to scan (default: cwd)
+--env <file>       env file (default: .env)
+--example <file>   example env file (default: .env.example)
+--ignore <csv>     extra dirs to skip
+--fix              append undocumented keys to .env.example as KEY=
+--strict           exit 1 on undocumented, empty, or unused keys
+--json             json output
+-h, --help         show help
+-v, --version      show version
 ```
 
-## Options
-
-| Flag | Description | Default |
-| :--- | :--- | :--- |
-| `--dir <path>` | Directory to scan | Current working directory |
-| `--env <file>` | Path to env file | `.env` |
-| `--example <file>` | Path to example env file | `.env.example` |
-| `--ignore <csv>` | Extra directories to skip | - |
-| `--fix` | Append undocumented keys to `.env.example` as `KEY=` | `false` |
-| `--strict` | Exit `1` on undocumented, empty, or unused keys | `false` |
-| `--json` | Output JSON | `false` |
-| `-h, --help` | Show help | - |
-| `-v, --version` | Show version | - |
-
-## CI usage
+In CI:
 
 ```yaml
-- name: Check env variables
-  run: npx @sugata100/env-warden --strict
+- run: npx @sugata100/env-warden --strict
 ```
-
-## Note on secrets
-
-`env-warden` only checks key names and whether values are empty. It never prints secret values, and `--fix` only writes empty `KEY=` placeholders to `.env.example`.
-
-## License
 
 MIT

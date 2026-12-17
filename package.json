@@ -1,7 +1,7 @@
 {
   "name": "@sugata100/env-warden",
-  "version": "1.0.2",
-  "description": "Zero-dependency CLI that checks JS/TS projects for missing, empty, unused, and misspelled env variables.",
+  "version": "1.0.3",
+  "description": "CLI to check .env and .env.example against process.env / import.meta.env usage",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -29,9 +29,7 @@
   "keywords": [
     "env",
     "dotenv",
-    "environment-variables",
     "cli",
-    "linter",
     "nodejs",
     "vite",
     "nextjs"

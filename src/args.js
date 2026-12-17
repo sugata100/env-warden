@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-let pkgVersion = null;
+let cachedVer = null;
 
-// Read package.json with fs instead of JSON import attributes so Node 18 works cleanly.
+// fs instead of json import attributes so node 18 doesnt complain
 export function getVersion() {
-  if (!pkgVersion) {
-    const raw = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-    pkgVersion = JSON.parse(raw).version;
+  if (!cachedVer) {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    cachedVer = pkg.version;
   }
-  return pkgVersion;
+  return cachedVer;
 }
 
 export function parseCliArgs(argv) {
@@ -31,20 +31,17 @@ export function parseCliArgs(argv) {
     },
   });
 
-  if (positionals.length > 0) {
-    throw new Error(
-      `Unexpected argument(s): ${positionals.join(', ')}. Pass a directory with --dir <path>.`
-    );
+  if (positionals.length) {
+    throw new Error(`Unexpected arg(s): ${positionals.join(', ')}. Use --dir <path>.`);
   }
-
   if (values.dir !== undefined && !values.dir.trim()) {
-    throw new Error('--dir cannot be empty.');
+    throw new Error('--dir cannot be empty');
   }
   if (!values.env.trim()) {
-    throw new Error('--env cannot be empty.');
+    throw new Error('--env cannot be empty');
   }
   if (!values.example.trim()) {
-    throw new Error('--example cannot be empty.');
+    throw new Error('--example cannot be empty');
   }
 
   const ignore = values.ignore
@@ -65,26 +62,19 @@ export function parseCliArgs(argv) {
 }
 
 export function getHelpText() {
-  return [
-    `env-warden v${getVersion()}`,
-    '',
-    'Usage:',
-    '  npx @sugata100/env-warden [options]',
-    '',
-    'Options:',
-    '  --dir <path>       Directory to scan (default: cwd)',
-    '  --env <file>       Env file path (default: .env)',
-    '  --example <file>   Example env file path (default: .env.example)',
-    '  --ignore <csv>     Extra directories to skip (comma-separated)',
-    '  --fix              Append missing keys to .env.example as KEY=',
-    '  --strict           Exit 1 on undocumented, empty, or unused keys',
-    '  --json             Print JSON output',
-    '  -h, --help         Show help',
-    '  -v, --version      Show version',
-    '',
-    'Exit codes:',
-    '  0  No errors',
-    '  1  Missing keys (or warnings with --strict)',
-    '  2  Invalid flags or filesystem error',
-  ].join('\n');
+  return `env-warden v${getVersion()}
+
+Usage:
+  npx @sugata100/env-warden [options]
+
+Options:
+  --dir <path>       directory to scan (default: cwd)
+  --env <file>       env file (default: .env)
+  --example <file>   example env file (default: .env.example)
+  --ignore <csv>     extra dirs to skip
+  --fix              append undocumented keys to .env.example as KEY=
+  --strict           exit 1 on undocumented, empty, or unused keys
+  --json             json output
+  -h, --help         show help
+  -v, --version      show version`;
 }

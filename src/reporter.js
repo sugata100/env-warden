@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-const ANSI = {
+const C = {
   reset: '\x1b[0m',
   bold: '\x1b[1m',
   dim: '\x1b[2m',
@@ -16,17 +16,17 @@ export function shouldUseColor(forceColor) {
   return Boolean(process.stdout.isTTY);
 }
 
-function makeColors(enabled) {
-  const paint = (code) => (text) => (enabled ? `${code}${text}${ANSI.reset}` : text);
+function colors(on) {
+  const wrap = (code) => (s) => (on ? `${code}${s}${C.reset}` : s);
   return {
-    bold: paint(ANSI.bold),
-    dim: paint(ANSI.dim),
-    red: paint(ANSI.red),
-    green: paint(ANSI.green),
-    yellow: paint(ANSI.yellow),
-    cyan: paint(ANSI.cyan),
-    boldRed: paint(ANSI.bold + ANSI.red),
-    boldCyan: paint(ANSI.bold + ANSI.cyan),
+    bold: wrap(C.bold),
+    dim: wrap(C.dim),
+    red: wrap(C.red),
+    green: wrap(C.green),
+    yellow: wrap(C.yellow),
+    cyan: wrap(C.cyan),
+    boldRed: wrap(C.bold + C.red),
+    boldCyan: wrap(C.bold + C.cyan),
   };
 }
 
@@ -35,12 +35,8 @@ export function computeExitCode(analysis, { strict = false, fixedKeys = [] } = {
 
   if (strict) {
     const fixed = new Set(fixedKeys);
-    const stillUndocumented = analysis.undocumentedInExample.filter((k) => !fixed.has(k));
-    if (
-      stillUndocumented.length > 0 ||
-      analysis.emptyInEnv.length > 0 ||
-      analysis.unusedInEnv.length > 0
-    ) {
+    const left = analysis.undocumentedInExample.filter((k) => !fixed.has(k));
+    if (left.length || analysis.emptyInEnv.length || analysis.unusedInEnv.length) {
       return 1;
     }
   }
@@ -49,11 +45,9 @@ export function computeExitCode(analysis, { strict = false, fixedKeys = [] } = {
 }
 
 export function formatReport(result, options = {}) {
-  if (options.json) {
-    return JSON.stringify(result, null, 2);
-  }
+  if (options.json) return JSON.stringify(result, null, 2);
 
-  const c = makeColors(shouldUseColor(options.color));
+  const c = colors(shouldUseColor(options.color));
   const { meta, files, analysis, fix } = result;
   const lines = [];
 
@@ -63,31 +57,23 @@ export function formatReport(result, options = {}) {
   const relEnv = path.relative(meta.dir, files.env.path) || files.env.path;
   const relExample = path.relative(meta.dir, files.example.path) || files.example.path;
 
-  const missingEnvFile = !files.env.exists;
-  const missingExampleFile = !files.example.exists && !fix?.created;
+  const noEnv = !files.env.exists;
+  const noExample = !files.example.exists && !fix?.created;
+  if (noEnv) lines.push(`${c.yellow('⚠')} Env file not found: ${c.dim(relEnv)}`);
+  if (noExample) lines.push(`${c.yellow('⚠')} Example env file not found: ${c.dim(relExample)}`);
+  if (noEnv || noExample) lines.push('');
 
-  if (missingEnvFile) {
-    lines.push(`${c.yellow('⚠')} Env file not found: ${c.dim(relEnv)}`);
-  }
-  if (missingExampleFile) {
-    lines.push(`${c.yellow('⚠')} Example env file not found: ${c.dim(relExample)}`);
-  }
-  if (missingEnvFile || missingExampleFile) {
-    lines.push('');
-  }
-
-  if (analysis.missingInEnv.length > 0) {
+  if (analysis.missingInEnv.length) {
     lines.push(c.boldRed(`✖ Missing in ${relEnv} (${analysis.missingInEnv.length})`));
     for (const item of analysis.missingInEnv) {
       const hint = item.suggestion ? `  ${c.yellow(`→ Did you mean "${item.suggestion}"?`)}` : '';
       lines.push(`  ${c.red('•')} ${c.bold(item.key)}${hint}`);
 
-      const limit = 5;
-      for (const ref of item.references.slice(0, limit)) {
+      for (const ref of item.references.slice(0, 5)) {
         lines.push(`      ${c.dim(`${ref.file}:${ref.line}`)}`);
       }
-      if (item.references.length > limit) {
-        lines.push(`      ${c.dim(`...and ${item.references.length - limit} more`)}`);
+      if (item.references.length > 5) {
+        lines.push(`      ${c.dim(`...and ${item.references.length - 5} more`)}`);
       }
     }
     lines.push('');
@@ -96,7 +82,7 @@ export function formatReport(result, options = {}) {
   const fixed = new Set(fix?.addedKeys ?? []);
   const undocumented = analysis.undocumentedInExample.filter((k) => !fixed.has(k));
 
-  if (undocumented.length > 0) {
+  if (undocumented.length) {
     lines.push(c.yellow(`⚠ Undocumented in ${relExample} (${undocumented.length})`));
     for (const key of undocumented) {
       lines.push(`  ${c.yellow('•')} ${key}`);
@@ -105,7 +91,7 @@ export function formatReport(result, options = {}) {
     lines.push('');
   }
 
-  if (analysis.emptyInEnv.length > 0) {
+  if (analysis.emptyInEnv.length) {
     lines.push(c.yellow(`⚠ Empty values in ${relEnv} (${analysis.emptyInEnv.length})`));
     for (const item of analysis.emptyInEnv) {
       lines.push(`  ${c.yellow('•')} ${item.key} ${c.dim(`(${relEnv}:${item.line})`)}`);
@@ -113,7 +99,7 @@ export function formatReport(result, options = {}) {
     lines.push('');
   }
 
-  if (analysis.unusedInEnv.length > 0) {
+  if (analysis.unusedInEnv.length) {
     lines.push(c.cyan(`ℹ Unused in ${relEnv} (${analysis.unusedInEnv.length})`));
     for (const item of analysis.unusedInEnv) {
       lines.push(`  ${c.cyan('•')} ${item.key} ${c.dim(`(${relEnv}:${item.line})`)}`);
@@ -122,9 +108,9 @@ export function formatReport(result, options = {}) {
   }
 
   if (fix?.modified) {
-    const action = fix.created ? 'Created' : 'Updated';
+    const verb = fix.created ? 'Created' : 'Updated';
     lines.push(
-      `${c.green('✔')} ${action} ${c.bold(relExample)} with ${fix.addedKeys.length} key(s) ${c.dim('(empty values only)')}:`
+      `${c.green('✔')} ${verb} ${c.bold(relExample)} with ${fix.addedKeys.length} key(s) ${c.dim('(empty values only)')}:`
     );
     for (const key of fix.addedKeys) {
       lines.push(`  ${c.green('+')} ${key}=`);
@@ -133,26 +119,26 @@ export function formatReport(result, options = {}) {
   }
 
   const hasIssues =
-    analysis.missingInEnv.length > 0 ||
-    undocumented.length > 0 ||
-    analysis.emptyInEnv.length > 0 ||
-    analysis.unusedInEnv.length > 0;
+    analysis.missingInEnv.length ||
+    undocumented.length ||
+    analysis.emptyInEnv.length ||
+    analysis.unusedInEnv.length;
 
   if (!hasIssues) {
     lines.push(c.green('✔ All environment variables are configured and documented.'));
     lines.push('');
   }
 
-  const stats = [
+  const summary = [
     `${analysis.missingInEnv.length} missing`,
     `${analysis.typos.length} ${analysis.typos.length === 1 ? 'typo' : 'typos'}`,
   ];
-  if (undocumented.length > 0) stats.push(`${undocumented.length} undocumented`);
-  if (analysis.emptyInEnv.length > 0) stats.push(`${analysis.emptyInEnv.length} empty`);
-  stats.push(`${analysis.unusedInEnv.length} unused`);
+  if (undocumented.length) summary.push(`${undocumented.length} undocumented`);
+  if (analysis.emptyInEnv.length) summary.push(`${analysis.emptyInEnv.length} empty`);
+  summary.push(`${analysis.unusedInEnv.length} unused`);
 
-  const fileWord = meta.filesScanned === 1 ? 'file' : 'files';
-  lines.push(c.dim(`Scanned ${meta.filesScanned} ${fileWord} in ${meta.durationMs}ms | ${stats.join(', ')}`));
+  const filesWord = meta.filesScanned === 1 ? 'file' : 'files';
+  lines.push(c.dim(`Scanned ${meta.filesScanned} ${filesWord} in ${meta.durationMs}ms | ${summary.join(', ')}`));
 
   return lines.join('\n');
 }

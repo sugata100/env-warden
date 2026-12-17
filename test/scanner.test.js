@@ -9,12 +9,12 @@ import {
   stripCommentsPreservingLines,
 } from '../src/scanner.js';
 
-describe('extractEnvReferences', () => {
-  it('finds dot notation on process.env and import.meta.env', () => {
+describe('scanner', () => {
+  it('dot notation', () => {
     const code = [
       'const api = process.env.API_KEY;',
       'const url = import.meta.env.VITE_API_URL;',
-      'const ignored = myprocess.env.NOT_REAL;',
+      'const nope = myprocess.env.NOT_REAL;',
     ].join('\n');
 
     assert.deepEqual(extractEnvReferences(code, 'src/config.js'), [
@@ -23,7 +23,7 @@ describe('extractEnvReferences', () => {
     ]);
   });
 
-  it('finds bracket notation with single and double quotes', () => {
+  it('bracket notation', () => {
     const code = [
       "const a = process.env['STRIPE_SECRET'];",
       'const b = process.env["DATABASE_URL"];',
@@ -37,7 +37,7 @@ describe('extractEnvReferences', () => {
     ]);
   });
 
-  it('handles destructuring with aliases, defaults, and rest', () => {
+  it('destructuring with aliases and defaults', () => {
     const code = [
       'const {',
       '  API_KEY,',
@@ -57,7 +57,7 @@ describe('extractEnvReferences', () => {
     ]);
   });
 
-  it('skips JS and HTML comments without shifting line numbers', () => {
+  it('ignores comments and keeps line numbers', () => {
     const code = [
       '// const fake1 = process.env.COMMENTED_LINE;',
       'const real1 = "https://example.com"; // process.env.TRAILING_COMMENT',
@@ -70,7 +70,9 @@ describe('extractEnvReferences', () => {
     assert.deepEqual(extractEnvReferences(code, 'src/auth.js'), [
       { key: 'AUTH_TOKEN', file: 'src/auth.js', line: 6 },
     ]);
+  });
 
+  it('ignores html comments in vue', () => {
     const vue = [
       '<template>',
       '  <!-- {{ import.meta.env.VITE_COMMENTED_HTML }} -->',
@@ -83,12 +85,12 @@ describe('extractEnvReferences', () => {
     ]);
   });
 
-  it('keeps the same line count after stripping comments', () => {
+  it('comment stripping preserves line count', () => {
     const src = 'line1\n/*\nline3\nline4\n*/\nline6';
     assert.equal(stripCommentsPreservingLines(src).split('\n').length, 6);
   });
 
-  it('ignores common built-in env keys by default', () => {
+  it('skips built-in env vars', () => {
     const code = [
       'process.env.NODE_ENV',
       'import.meta.env.MODE',
@@ -106,10 +108,8 @@ describe('extractEnvReferences', () => {
       { key: 'CUSTOM_SECRET', file: 'src/server.js', line: 10 },
     ]);
   });
-});
 
-describe('scanDirectory', () => {
-  it('walks nested files and skips ignored folders', async () => {
+  it('walks dirs and skips ignored folders', async () => {
     const tmp = await mkdtemp(path.join(os.tmpdir(), 'env-warden-scan-'));
 
     try {

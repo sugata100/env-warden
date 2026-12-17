@@ -14,14 +14,14 @@ export async function runWarden(options = {}) {
   const strict = Boolean(options.strict);
   const fix = Boolean(options.fix);
 
-  let stats;
+  let info;
   try {
-    stats = await stat(dir);
+    info = await stat(dir);
   } catch (err) {
     throw new Error(`Directory not found: "${dir}" (${err.code ?? err.message})`);
   }
 
-  if (!stats.isDirectory()) {
+  if (!info.isDirectory()) {
     throw new Error(`Not a directory: "${dir}"`);
   }
 
