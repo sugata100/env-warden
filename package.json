@@ -1,6 +1,6 @@
 {
   "name": "@sugata100/env-warden",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "CLI to check .env and .env.example against process.env / import.meta.env usage",
   "type": "module",
   "main": "./src/index.js",
